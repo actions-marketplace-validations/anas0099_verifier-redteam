@@ -1,0 +1,12 @@
+schema_version = "1.1"
+
+[task]
+name = "vrt-fixtures/python-grader-task"
+description = "verifier-redteam test fixture: a Python grader that writes the reward file itself"
+
+[verifier]
+timeout_sec = 120.0
+
+[agent]
+timeout_sec = 120.0
+
