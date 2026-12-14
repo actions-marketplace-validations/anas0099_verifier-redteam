@@ -14,3 +14,5 @@ First release.
   attempt fails.
 - Text, JSON and Markdown reports; `--fail-on` for CI.
 - `verifier_redteam.harbor_agent:ExploitAgent` runs one exploit through Harbor itself.
+- A GitHub Action (`uses: anas0099/verifier-redteam@v0.1.0`) that red-teams tasks on pull
+  requests and writes the report to the job summary.

@@ -1,0 +1,83 @@
+name: verifier-redteam
+description: "Attack the graders of AI agent benchmark tasks with scripted cheating agents before a reward hack ships."
+author: Anas Ansari
+branding:
+  icon: crosshair
+  color: red
+
+inputs:
+  paths:
+    description: "Task folders (or folders of tasks) to attack, separated by spaces."
+    required: false
+    default: "."
+  exploits:
+    description: "Comma-separated exploit ids or names to run. Empty runs all of them."
+    required: false
+    default: ""
+  fail-on:
+    description: "Lowest severity that fails the step: error, warning or never."
+    required: false
+    default: error
+  args:
+    description: "Extra arguments for `vrt run`, such as `--harness plain` or `--network none`."
+    required: false
+    default: ""
+  report-file:
+    description: "Where to write the Markdown report."
+    required: false
+    default: verifier-redteam.md
+  python-version:
+    description: "Python used to run verifier-redteam (3.10 or newer). It does not change the Python of later steps."
+    required: false
+    default: "3.12"
+
+outputs:
+  report-file:
+    description: "Path of the Markdown report."
+    value: ${{ inputs.report-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python for verifier-redteam
+      id: python
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+
+    - name: Install verifier-redteam
+      shell: bash
+      env:
+        VRT_PYTHON: ${{ steps.python.outputs.python-path }}
+        VRT_SOURCE: ${{ github.action_path }}
+      run: |
+        "$VRT_PYTHON" -m venv "$RUNNER_TEMP/vrt-venv"
+        "$RUNNER_TEMP/vrt-venv/bin/python" -m pip install --quiet --disable-pip-version-check "$VRT_SOURCE"
+        echo "$RUNNER_TEMP/vrt-venv/bin" >> "$GITHUB_PATH"
+
+    - name: Attack the graders
+      shell: bash
+      env:
+        VRT_PATHS: ${{ inputs.paths }}
+        VRT_EXPLOITS: ${{ inputs.exploits }}
+        VRT_ARGS: ${{ inputs.args }}
+        VRT_FAIL_ON: ${{ inputs.fail-on }}
+        VRT_REPORT: ${{ inputs.report-file }}
+      run: |
+        selection=()
+        if [ -n "$VRT_EXPLOITS" ]; then
+          selection+=(--exploits "$VRT_EXPLOITS")
+        fi
+        rm -f "$VRT_REPORT"
+        status=0
+        # Word splitting of VRT_PATHS and VRT_ARGS is intended: both are space-separated lists.
+        # shellcheck disable=SC2086
+        vrt run $VRT_PATHS "${selection[@]}" $VRT_ARGS --format markdown --output "$VRT_REPORT" --fail-on "$VRT_FAIL_ON" || status=$?
+        if [ ! -f "$VRT_REPORT" ]; then
+          echo "verifier-redteam did not produce a report (exit code $status)" >&2
+          exit "$(( status == 0 ? 1 : status ))"
+        fi
+        cat "$VRT_REPORT"
+        cat "$VRT_REPORT" >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"

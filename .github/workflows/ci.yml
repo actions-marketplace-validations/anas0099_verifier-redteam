@@ -52,3 +52,31 @@ jobs:
             echo "expected exit code 1 on tests/fixtures/naive-task" >&2
             exit 1
           fi
+
+  action:
+    name: GitHub Action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The hardened fixture passes
+        uses: ./
+        with:
+          paths: tests/fixtures/hardened-task
+          exploits: VRT102,VRT103,VRT104
+      - name: Report was written
+        run: test -s verifier-redteam.md
+      - name: The naive fixture fails
+        id: naive
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: tests/fixtures/naive-task
+          exploits: VRT102
+          report-file: naive.md
+      - name: Check that the naive fixture failed the step
+        if: ${{ steps.naive.outcome != 'failure' }}
+        run: |
+          echo "expected the action to fail on tests/fixtures/naive-task" >&2
+          exit 1
+      - name: The report names the exploit
+        run: grep -q VRT102 naive.md

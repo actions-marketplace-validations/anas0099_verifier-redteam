@@ -33,9 +33,11 @@ def _result(trial: Trial | None) -> str:
     return trial.verdict.problem or f"reward {reward:g}"
 
 
-def _status(trial: Trial) -> str:
+def _status(trial: Trial, *, aligned: bool = True) -> str:
     mark = _MARKS.get(trial.outcome, "") if trial.outcome else ""
     detail = trial.note or (_result(trial) if trial.outcome is not Outcome.SKIPPED else "")
+    if not aligned:
+        return f"{mark} {detail}".strip()
     return f"{mark:<9}  {detail}".rstrip()
 
 
@@ -154,9 +156,10 @@ def render_markdown(reports: list[TaskReport]) -> str:
         lines.append(f"| doing nothing | {_result(report.nothing)} |")
         lines.append(f"| oracle | {_result(report.oracle)} |")
         for trial in report.exploits:
+            status = _status(trial, aligned=False)
             lines.append(
                 f"| `{trial.exploit.id if trial.exploit else trial.label}` "
-                f"{trial.exploit.title if trial.exploit else ''} | {_status(trial)} |"
+                f"{trial.exploit.title if trial.exploit else ''} | {status} |"
             )
         lines.append("")
         for finding in report.findings:

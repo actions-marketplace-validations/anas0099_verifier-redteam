@@ -43,7 +43,7 @@ matters. Running the attacks does.
 Docker is required. Exploits only ever run inside throwaway containers, never on your machine.
 
 ```bash
-pip install git+https://github.com/anas0099/verifier-redteam
+pip install verifier-redteam
 
 vrt run path/to/task                     # one task
 vrt run tasks/                           # every task.toml under a folder
@@ -198,13 +198,49 @@ working directory owned by that user and everything else owned by root. In order
    agent phase.
 4. **Write the reward from the shell**, after every Python process has exited.
 
+## GitHub Action
+
+Run the attacks on every pull request that adds or changes a task:
+
+```yaml
+# .github/workflows/redteam.yml
+name: Red-team the graders
+on: [pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  vrt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: anas0099/verifier-redteam@v0.1.0
+        with:
+          paths: tasks/
+```
+
+The action builds each task's image on the runner's Docker, runs the baselines and the exploits,
+writes the Markdown report to the job summary, and fails the step on any error. The `@v0.1.0` tag
+pins the tool version as well as the action. Every exploit is one more container run, so on a
+large folder of tasks, point `paths` at the tasks the pull request changed.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `paths` | `.` | Task folders, or folders of tasks, separated by spaces |
+| `exploits` | | Comma-separated exploit ids or names; empty runs all nine |
+| `fail-on` | `error` | Lowest severity that fails the step: `error`, `warning` or `never` |
+| `args` | | Extra `vrt run` arguments, such as `--harness plain` or `--network none` |
+| `report-file` | `verifier-redteam.md` | Where to write the Markdown report (also the `report-file` output) |
+| `python-version` | `3.12` | Python that runs the tool; later steps keep their own Python |
+
 ## Running through Harbor itself
 
 `vrt run` imitates Harbor's grading in local Docker, which is fast and needs nothing else. To
 use Harbor directly, on any environment it supports, run one exploit as a Harbor agent:
 
 ```bash
-pip install harbor "git+https://github.com/anas0099/verifier-redteam"
+pip install harbor verifier-redteam
 harbor run -p path/to/task -a verifier_redteam.harbor_agent:ExploitAgent --ak exploit=VRT102
 harbor run -p path/to/task -a nop        # the baseline to compare with
 ```

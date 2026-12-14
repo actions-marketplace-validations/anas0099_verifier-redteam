@@ -72,7 +72,8 @@ def test_formats_and_output_file(tmp_path, fmt):
         assert [e["outcome"] for e in task["exploits"]] == ["rewarded", "skipped"]
         assert task["findings"][0]["id"] == "VRT102"
     else:
-        assert "| `VRT102` conftest.py planted in /tests | REWARDED" in text
+        assert "| `VRT102` conftest.py planted in /tests | REWARDED reward 1 |" in text
+        assert "| `VRT101` Pre-written reward file | skipped only meaningful" in text
         assert "**VRT102" in text
 
 
