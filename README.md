@@ -296,7 +296,9 @@ Clean up the cached images with `docker image prune -a --filter label=verifier-r
 
 [agent-task-lint](https://github.com/anas0099/agent-task-lint) checks task files statically and
 verifies that the oracle passes and doing nothing fails. verifier-redteam asks the next
-question: what happens when the agent attacks the grader?
+question: what happens when the agent attacks the grader? Its ATL313 rule flags the setup that
+VRT102 and VRT103 exploit (pytest without `--noconftest` while the agent may run as root)
+without building anything.
 
 ## Development
 
