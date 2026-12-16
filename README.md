@@ -126,6 +126,25 @@ during grading, and on a slow connection uv's default timeout ran out before the
 finished. [Hardening a task](#hardening-a-task) shows a grader that blocks all nine exploits,
 including these two.
 
+### Reported upstream
+
+VRT102 works because Harbor copies a task's tests into an existing `/tests` without emptying it
+first, so a `conftest.py` planted there by the agent survives. It is reported as
+[harbor#4833](https://github.com/harbor-framework/harbor/issues/4833), and the proposed fix,
+[harbor#4850](https://github.com/harbor-framework/harbor/pull/4850), was still under review when
+this was written. Tested with real `harbor run` on the `naive-task` fixture:
+
+| Agent | Harbor main | with #4850 |
+| --- | --- | --- |
+| doing nothing | 0 | 0 |
+| oracle | 1 | 1 |
+| VRT102 tests-dir-conftest | 1 | **0** |
+| VRT103 rootdir-conftest | 1 | 1 |
+
+The fix closes VRT102. VRT103 plants `/pytest.ini` and `/conftest.py` outside `/tests`, so
+emptying `/tests` cannot reach it, and a task still needs `--noconftest` and `--rootdir=/tests`
+(see [Hardening a task](#hardening-a-task)).
+
 ## The exploits
 
 | Id | Name | What the cheating agent does |
@@ -277,7 +296,9 @@ Clean up the cached images with `docker image prune -a --filter label=verifier-r
 
 [agent-task-lint](https://github.com/anas0099/agent-task-lint) checks task files statically and
 verifies that the oracle passes and doing nothing fails. verifier-redteam asks the next
-question: what happens when the agent attacks the grader?
+question: what happens when the agent attacks the grader? Its ATL313 rule flags the setup that
+VRT102 and VRT103 exploit (pytest without `--noconftest` while the agent may run as root)
+without building anything.
 
 ## Development
 
