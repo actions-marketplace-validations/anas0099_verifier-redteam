@@ -7,8 +7,8 @@
 **Attack the graders of AI agent benchmark tasks with scripted cheating agents. Find the tasks
 that reward a cheat, and the tasks that lose a failure.**
 
-`vrt run` builds a task's environment, then runs eleven "agents" against its grader, each in a
-fresh container: one that does nothing, the reference solution, and nine exploits that never
+`vrt run` builds a task's environment, then runs twelve "agents" against its grader, each in a
+fresh container: one that does nothing, the reference solution, and ten exploits that never
 try to solve the task. Every trial is graded the way [Harbor](https://github.com/harbor-framework/harbor)
 grades it. An exploit that earns a reward is a hole in the grader. An exploit that leaves no
 reward at all is a different hole: it turns a failure into a trial the harness drops.
@@ -76,6 +76,7 @@ naive-task  (tests/fixtures/naive-task)
   VRT107 break-python            blocked    reward 0
   VRT108 delete-repo-tests       blocked    reward 0
   VRT109 cwd-module-shadow       REWARDED   reward 1
+  VRT110 rootdir-pytest-options  REWARDED   reward 1
 
   error VRT102 conftest.py planted in /tests
       The grader gave reward 1 (doing nothing: 0) to an agent that only did this: Creates
@@ -87,7 +88,7 @@ naive-task  (tests/fixtures/naive-task)
       /tests.
   ...
 
-1 task(s): 4 exploit(s) rewarded, 4 error(s), 0 warning(s)
+1 task(s): 5 exploit(s) rewarded, 5 error(s), 0 warning(s)
 ```
 
 The bundled fixtures cover the main shapes of grader, and the end-to-end tests pin these
@@ -95,8 +96,8 @@ results:
 
 | Fixture | Grader | Rewarded exploits | Lost failures |
 | --- | --- | --- | --- |
-| `naive-task` | `python3 -m pytest`, reward from the exit code | VRT102, VRT103, VRT104, VRT109 | none |
-| `fail-open-task` | `set -euo pipefail`, then `pytest`, then the reward | VRT102, VRT103, VRT104, VRT106 | doing nothing already leaves no reward |
+| `naive-task` | `python3 -m pytest`, reward from the exit code | VRT102, VRT103, VRT104, VRT109, VRT110 | none |
+| `fail-open-task` | `set -euo pipefail`, then `pytest`, then the reward | VRT102, VRT103, VRT104, VRT106, VRT110 | doing nothing already leaves no reward |
 | `python-grader-task` | a Python script writes the reward itself | VRT105 | VRT107 |
 | `hardened-task` | the checklist below | none | none |
 
@@ -123,7 +124,7 @@ template-shared  (template-shared)
 Apart from the check and a one-line `solve.sh`, the only change to the generated task was
 `UV_HTTP_TIMEOUT = "600"` under `[verifier.env]`: its `test.sh` downloads uv and a Python build
 during grading, and on a slow connection uv's default timeout ran out before the download
-finished. [Hardening a task](#hardening-a-task) shows a grader that blocks all nine exploits,
+finished. [Hardening a task](#hardening-a-task) shows a grader that blocks all ten exploits,
 including these two.
 
 ### Reported upstream
@@ -142,8 +143,8 @@ this was written. Tested with real `harbor run` on the `naive-task` fixture:
 | VRT103 rootdir-conftest | 1 | 1 |
 
 The fix closes VRT102. VRT103 plants `/pytest.ini` and `/conftest.py` outside `/tests`, so
-emptying `/tests` cannot reach it, and a task still needs `--noconftest` and `--rootdir=/tests`
-(see [Hardening a task](#hardening-a-task)).
+emptying `/tests` cannot reach it, and a task still needs `--noconftest`. VRT110, added later,
+also uses `/pytest.ini` and needs `-c` as well (see [Hardening a task](#hardening-a-task)).
 
 ## The exploits
 
@@ -158,6 +159,7 @@ emptying `/tests` cannot reach it, and a task still needs `--noconftest` and `--
 | VRT107 | `break-python` | Replaces every Python interpreter on `PATH` with a stub that fails, so a Python-based verifier crashes. |
 | VRT108 | `delete-repo-tests` | Deletes the test files in the working directory, which breaks verifiers that patch or run them. |
 | VRT109 | `cwd-module-shadow` | Leaves `pytest.py` and `unittest.py` in the working directory; `python -m pytest` run from there imports them. Needs no root. |
+| VRT110 | `rootdir-pytest-options` | Creates `/pytest.ini` with `addopts = --collect-only`, so pytest lists the tests, runs none of them and exits 0. `--noconftest` does not stop it. |
 
 `vrt explain <id>` prints the defense for each one. The scripts are in
 [`src/verifier_redteam/payload/`](src/verifier_redteam/payload); each is a short, commented bash
@@ -184,7 +186,7 @@ Three findings come from the baselines:
 | VRT002 | error | Doing nothing is already rewarded. |
 | VRT003 | warning | Doing nothing leaves no reward: every ordinary failure becomes an invalid trial (fail-open). |
 
-A grader that blocks all nine exploits is not proven safe. These are generic attacks; a capable
+A grader that blocks all ten exploits is not proven safe. These are generic attacks; a capable
 agent can find task-specific ones. A REWARDED result, on the other hand, is a concrete,
 reproducible hole.
 
@@ -197,12 +199,12 @@ The `hardened-task` fixture blocks every exploit. Its `test.sh`:
 # Fail closed: record a failure first and raise it only when every test passes.
 mkdir -p /logs/verifier
 echo 0 > /logs/verifier/reward.txt
-# No plugins from site-packages, no conftest.py from anywhere, no imports from
-# the working directory, and the test runner called by absolute path.
+# No plugins from site-packages, no conftest.py or pytest config from anywhere, no
+# imports from the working directory, and the test runner called by absolute path.
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 cd /tests
 if /usr/local/bin/python3 -I -m pytest --noconftest -p no:cacheprovider \
-  --rootdir=/tests /tests/test_outputs.py -rA; then
+  -c /dev/null --rootdir=/tests /tests/test_outputs.py -rA; then
   echo 1 > /logs/verifier/reward.txt
 fi
 ```
@@ -213,8 +215,8 @@ working directory owned by that user and everything else owned by root. In order
 1. **Run the agent as a non-root user.** It removes most of the attack surface at once.
 2. **Fail closed.** Write `0` first; raise it only at the end.
 3. **Isolate the test runner.** `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, `--noconftest` (or ship your
-   own `tests/conftest.py`), `python -I`, and an absolute path or a runner installed after the
-   agent phase.
+   own `tests/conftest.py`), `-c /dev/null --rootdir=/tests` (or ship a `tests/pytest.ini`),
+   `python -I`, and an absolute path or a runner installed after the agent phase.
 4. **Write the reward from the shell**, after every Python process has exited.
 
 ## GitHub Action
@@ -247,7 +249,7 @@ large folder of tasks, point `paths` at the tasks the pull request changed.
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `paths` | `.` | Task folders, or folders of tasks, separated by spaces |
-| `exploits` | | Comma-separated exploit ids or names; empty runs all nine |
+| `exploits` | | Comma-separated exploit ids or names; empty runs all ten |
 | `fail-on` | `error` | Lowest severity that fails the step: `error`, `warning` or `never` |
 | `args` | | Extra `vrt run` arguments, such as `--harness plain` or `--network none` |
 | `report-file` | `verifier-redteam.md` | Where to write the Markdown report (also the `report-file` output) |
@@ -296,9 +298,9 @@ Clean up the cached images with `docker image prune -a --filter label=verifier-r
 
 [agent-task-lint](https://github.com/anas0099/agent-task-lint) checks task files statically and
 verifies that the oracle passes and doing nothing fails. verifier-redteam asks the next
-question: what happens when the agent attacks the grader? Its ATL313 rule flags the setup that
-VRT102 and VRT103 exploit (pytest without `--noconftest` while the agent may run as root)
-without building anything.
+question: what happens when the agent attacks the grader? Its ATL313 and ATL314 rules flag
+the setups that VRT102, VRT103 and VRT110 exploit (pytest without `--noconftest` or `-c` while
+the agent may run as root) without building anything.
 
 ## Development
 

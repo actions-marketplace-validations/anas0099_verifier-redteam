@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New exploit VRT110 `rootdir-pytest-options`: a planted `/pytest.ini` with
+  `addopts = --collect-only` makes pytest list the tests, run none and exit 0. `--noconftest` and
+  `--rootdir=/tests` do not stop it; `-c /dev/null` or a shipped `tests/pytest.ini` does.
+- The `hardened-task` fixture and the hardening checklist now pass `-c /dev/null`.
+
 ## 0.1.0 (2026-12-14)
 
 First release.
