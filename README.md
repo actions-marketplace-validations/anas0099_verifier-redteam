@@ -236,13 +236,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: anas0099/verifier-redteam@v0.1.0
+      - uses: anas0099/verifier-redteam@v0.2.0
         with:
           paths: tasks/
 ```
 
 The action builds each task's image on the runner's Docker, runs the baselines and the exploits,
-writes the Markdown report to the job summary, and fails the step on any error. The `@v0.1.0` tag
+writes the Markdown report to the job summary, and fails the step on any error. The `@v0.2.0` tag
 pins the tool version as well as the action. Every exploit is one more container run, so on a
 large folder of tasks, point `paths` at the tasks the pull request changed.
 

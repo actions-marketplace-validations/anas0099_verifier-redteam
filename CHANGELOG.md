@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-18)
 
 - New exploit VRT110 `rootdir-pytest-options`: a planted `/pytest.ini` with
   `addopts = --collect-only` makes pytest list the tests, run none and exit 0. `--noconftest` and
   `--rootdir=/tests` do not stop it; `-c /dev/null` or a shipped `tests/pytest.ini` does.
 - The `hardened-task` fixture and the hardening checklist now pass `-c /dev/null`.
+- README: the Harbor bug found with VRT102
+  ([harbor#4833](https://github.com/harbor-framework/harbor/issues/4833)) and `harbor run` results
+  for its proposed fix ([harbor#4850](https://github.com/harbor-framework/harbor/pull/4850)), and
+  links to agent-task-lint ATL313 and ATL314, which flag the same setups statically.
 
 ## 0.1.0 (2026-12-14)
 
